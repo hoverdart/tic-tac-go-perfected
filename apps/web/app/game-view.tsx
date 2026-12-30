@@ -184,12 +184,14 @@ export function GameView({
           <nav className="solution-version-nav" aria-label="Solution version">
             <GardenLink
               href={isTodayPage ? "/" : `/solutions/${currentSolution.puzzle_date}`}
+              prefetch={false}
               aria-current={isOptimizedPage ? undefined : "page"}
             >
               Daily solution
             </GardenLink>
             <GardenLink
               href={`/solutions/${currentSolution.puzzle_date}/optimized`}
+              prefetch={false}
               aria-current={isOptimizedPage ? "page" : undefined}
             >
               <span>Optimized solution</span>

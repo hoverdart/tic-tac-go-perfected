@@ -1,3 +1,4 @@
+import { buildArchiveLinkMarkup } from "./archive-links";
 import { getPreferredTodaySolution } from "./preferred-solution";
 import type { Metadata } from "next";
 import { GameView } from "./game-view";
@@ -5,6 +6,7 @@ import { getOptimizedSolutions, matchesOptimizedBoard } from "./optimized-soluti
 import {
   formatLongDate,
   getFullHistory,
+  nearbyHistory,
   solutionMetaDescription,
 } from "./solution-data";
 
@@ -28,6 +30,7 @@ export default async function Home() {
     getFullHistory(),
     getOptimizedSolutions(),
   ]);
+  const recentHistory = nearbyHistory(history, solution.puzzle_date);
   const optimized = optimizedSolutions.find((row) => row.puzzle_date === solution.puzzle_date) ?? null;
 
   return (
@@ -35,11 +38,18 @@ export default async function Home() {
       <section className="game-scene">
         <GameView
           initialSolution={solution}
-          history={history}
+          history={recentHistory}
           isDemo={isDemo}
           isTodayPage
           optimized={!isDemo && matchesOptimizedBoard(solution, optimized) && optimized ? { moveCount: optimized.moves.length, optimalityProven: optimized.optimality_proven } : undefined}
         />
+
+        {history.length > 0 && (
+          <details className="history-archive-list" id="past-solutions">
+            <summary>Browse all {history.length} past solutions</summary>
+            <nav aria-label="All daily solutions" dangerouslySetInnerHTML={{ __html: buildArchiveLinkMarkup(history) }} />
+          </details>
+        )}
 
         <footer className="site-footer">
           <span>Daily board capture and verified replay.</span>

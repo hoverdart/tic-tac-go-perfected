@@ -1040,3 +1040,12 @@ a:focus-visible {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Full archive links remain in the initial HTML for crawlers and no-JS readers.
+   Only the recent carousel is hydrated; the compact list uses native details. */
+.history-archive-list { margin: 12px 20px; color: var(--paper); }
+.history-archive-list summary { cursor: pointer; padding: 12px 0; text-decoration: underline; text-underline-offset: 4px; }
+.history-archive-list nav { max-height: 22rem; overflow: auto; padding-inline: 18px 8px; margin: 0; }
+.history-archive-list a { display: block; padding-block: 7px; color: inherit; }
+.history-archive-list a:focus-visible, .history-archive-list summary:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.history-resources [role="status"] { color: var(--paper); }

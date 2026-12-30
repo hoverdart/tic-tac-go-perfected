@@ -1,7 +1,7 @@
 "use client";
 
 import { GardenLink as Link } from "./garden-shell";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HistoryEntry } from "./game-view";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
@@ -45,24 +45,36 @@ export function HistoryCarousel({
 }: Props) {
   const [history, setHistory] = useState(initialHistory);
 
-  useEffect(() => {
-    if (!loadSharedHistory) return;
+  const [loadState, setLoadState] = useState<"idle" | "loading" | "loaded" | "error">("idle");
+  const pending = useRef<AbortController | null>(null);
 
+  useEffect(() => () => pending.current?.abort(), []);
+
+  async function loadAllHistory() {
+    // Nearby links are already rendered on the server. Do not request the full
+    // archive just for landing on a historical solution or crawling the page.
+    if (!loadSharedHistory || pending.current || loadState === "loaded") return;
     const controller = new AbortController();
-    void fetch("/api/solutions/history", { signal: controller.signal })
-      .then((response) => (response.ok ? response.json() : Promise.reject(new Error("History unavailable"))))
-      .then((value: unknown) => {
-        if (Array.isArray(value)) setHistory(value.filter(isHistoryEntry));
-      })
-      .catch((error: unknown) => {
-        if (!(error instanceof DOMException && error.name === "AbortError")) {
-          // The solution page remains fully usable if the optional carousel fails.
-          setHistory(initialHistory);
-        }
-      });
-
-    return () => controller.abort();
-  }, [initialHistory, loadSharedHistory]);
+    pending.current = controller;
+    setLoadState("loading");
+    try {
+      const response = await fetch("/api/solutions/history", { signal: controller.signal });
+      if (!response.ok) throw new Error("History unavailable");
+      const value: unknown = await response.json();
+      if (!Array.isArray(value)) throw new Error("Invalid history");
+      const entries = value.filter(isHistoryEntry);
+      if (!entries.length && initialHistory.length) throw new Error("Empty history");
+      if (!controller.signal.aborted) {
+        setHistory(entries);
+        setLoadState("loaded");
+      }
+    } catch {
+      // Keep the available nearby links; allow deliberate retry, never poll.
+      if (!controller.signal.aborted) setLoadState("error");
+    } finally {
+      if (pending.current === controller) pending.current = null;
+    }
+  }
 
   if (history.length === 0 && !loadSharedHistory) return null;
 
@@ -71,16 +83,25 @@ export function HistoryCarousel({
       <div className="history-header">
         <p className="history-label">Past Solutions</p>
         {!isTodayPage && (
-          <Link className="history-today-btn" href="/">
+          <Link className="history-today-btn" href="/" prefetch={false}>
             Today ↩
           </Link>
         )}
       </div>
       <div className="history-resources">
-        <Link href="/how-to-solve-tic-tac-go">Learn solving strategies</Link>
-        <Link href="/custom-tic-tac-go-solver">Solve your own board</Link>
-        <Link href="/optimized-solutions">Optimized solutions</Link>
+        <Link href="/how-to-solve-tic-tac-go" prefetch={false}>Learn solving strategies</Link>
+        <Link href="/custom-tic-tac-go-solver" prefetch={false}>Solve your own board</Link>
+        <Link href="/optimized-solutions" prefetch={false}>Optimized solutions</Link>
       </div>
+      {loadSharedHistory && loadState !== "loaded" && (
+        <div className="history-resources">
+          <button type="button" className="history-today-btn" onClick={loadAllHistory} disabled={loadState === "loading"}>
+            {loadState === "loading" ? "Loading past solutions…" : loadState === "error" ? "Retry loading all past solutions" : "Show all past solutions"}
+          </button>
+          {loadState === "error" && <span role="status">The full history is unavailable. Nearby solutions still work.</span>}
+          <Link href="/#past-solutions" prefetch={false}>Open the complete archive</Link>
+        </div>
+      )}
       {history.length > 0 && (
         <div className="history-scroll">
           {history.map((entry) => {
